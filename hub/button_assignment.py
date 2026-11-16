@@ -62,9 +62,13 @@ def _first_of_type(devices: list[Device], device_type: DeviceType) -> Device | N
     return next((device for device in devices if device.type == device_type), None)
 
 
-def _commands_for(device: Device, buttons: Iterable[RemoteButton]) -> dict[RemoteButton, Command]:
+def first_commands_by_button(device: Device) -> dict[RemoteButton, Command]:
     first_by_button: dict[RemoteButton, Command] = {}
     for command in device.commands:
         first_by_button.setdefault(command.button, command)
+    return first_by_button
 
+
+def _commands_for(device: Device, buttons: Iterable[RemoteButton]) -> dict[RemoteButton, Command]:
+    first_by_button = first_commands_by_button(device)
     return {button: first_by_button[button] for button in buttons if button in first_by_button}

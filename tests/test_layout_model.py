@@ -1,15 +1,19 @@
 import pytest
 from pydantic import ValidationError
 
-from api.models.layout import MAX_COLUMNS, MAX_ROWS, Layout
+from api.models.layout import MAX_COLUMNS, MAX_PAGES, MAX_ROWS, Layout
 
 
 def cell(id="a", x=0, y=0, w=1, h=1, type="button", config=None):
     return {"id": id, "x": x, "y": y, "w": w, "h": h, "type": type, "config": config or {}}
 
 
+def page(*cells, id="main", rows=10):
+    return {"id": id, "rows": rows, "cells": list(cells)}
+
+
 def layout(*cells, columns=6, rows=10, **extra):
-    return {"columns": columns, "rows": rows, "cells": list(cells), **extra}
+    return {"columns": columns, "pages": [page(*cells, rows=rows)], **extra}
 
 
 def test_valid_layout_round_trips_unchanged():
@@ -22,12 +26,13 @@ def test_valid_layout_round_trips_unchanged():
     parsed = Layout.model_validate(data)
 
     assert parsed.version == 1
-    assert [c.id for c in parsed.cells] == ["pad", "vol", "btn"]
-    assert parsed.cells[0].config == data["cells"][0]["config"]
+    cells = parsed.pages[0].cells
+    assert [c.id for c in cells] == ["pad", "vol", "btn"]
+    assert cells[0].config == data["pages"][0]["cells"][0]["config"]
 
 
 def test_empty_layout_is_valid():
-    assert Layout.model_validate(layout()).cells == []
+    assert Layout.model_validate(layout()).pages[0].cells == []
 
 
 @pytest.mark.parametrize("columns,rows", [(0, 5), (5, 0), (MAX_COLUMNS + 1, 5), (5, MAX_ROWS + 1)])
@@ -85,7 +90,7 @@ def test_component_maximum_size_is_enforced():
 def test_unknown_component_types_are_kept_with_any_config():
     parsed = Layout.model_validate(layout(cell(type="gauge", w=2, h=2, config={"anything": [1, 2]})))
 
-    assert parsed.cells[0].config == {"anything": [1, 2]}
+    assert parsed.pages[0].cells[0].config == {"anything": [1, 2]}
 
 
 def test_unknown_component_types_still_need_valid_geometry():
@@ -96,7 +101,7 @@ def test_unknown_component_types_still_need_valid_geometry():
 def test_unknown_config_keys_on_known_types_are_kept():
     parsed = Layout.model_validate(layout(cell(config={"command_id": 1, "haptic": "heavy"})))
 
-    assert parsed.cells[0].config["haptic"] == "heavy"
+    assert parsed.pages[0].cells[0].config["haptic"] == "heavy"
 
 
 def test_config_values_are_type_checked():
@@ -112,3 +117,38 @@ def test_numpad_digits_must_be_single_digits():
 
     with pytest.raises(ValidationError, match="0-9"):
         Layout.model_validate(layout(cell(w=3, h=4, type="numpad", config={"digits": {"10": {}}})))
+
+
+def test_dpad_accepts_corner_slots():
+    config = {"up": {"command_id": 1}, "top_left": {"command_id": 2}, "bottom_right": {"command_id": 3}}
+
+    Layout.model_validate(layout(cell(w=3, h=3, type="dpad", config=config)))
+
+
+def test_the_same_coordinates_can_be_used_on_different_pages():
+    data = {"columns": 5, "pages": [page(cell("a"), id="one"), page(cell("b"), id="two")]}
+
+    assert len(Layout.model_validate(data).pages) == 2
+
+
+def test_ids_must_be_unique_across_pages():
+    with pytest.raises(ValidationError, match="Duplicate cell"):
+        Layout.model_validate({"columns": 5, "pages": [page(cell("a"), id="one"), page(cell("a"), id="two")]})
+    with pytest.raises(ValidationError, match="Duplicate page"):
+        Layout.model_validate({"columns": 5, "pages": [page(id="one"), page(id="one")]})
+
+
+def test_each_page_has_its_own_row_count():
+    data = {"columns": 5, "pages": [page(cell("a", y=3), id="one", rows=4), page(cell("b", y=3), id="two", rows=2)]}
+
+    with pytest.raises(ValidationError, match="fit"):
+        Layout.model_validate(data)
+
+
+def test_page_count_is_limited():
+    pages = [page(id=str(i)) for i in range(MAX_PAGES + 1)]
+
+    with pytest.raises(ValidationError):
+        Layout.model_validate({"columns": 5, "pages": pages})
+    with pytest.raises(ValidationError):
+        Layout.model_validate({"columns": 5, "pages": []})

@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 LAYOUT_VERSION = 1
 MAX_COLUMNS = 12
 MAX_ROWS = 30
+MAX_PAGES = 8
 
 
 class Slot(BaseModel):
@@ -30,6 +31,10 @@ class DpadConfig(BaseModel):
     left: Slot | None = None
     right: Slot | None = None
     select: Slot | None = None
+    top_left: Slot | None = None
+    top_right: Slot | None = None
+    bottom_left: Slot | None = None
+    bottom_right: Slot | None = None
 
 
 class RockerConfig(BaseModel):
@@ -112,32 +117,45 @@ class LayoutCell(BaseModel):
         return self
 
 
-class Layout(BaseModel):
-    version: int = LAYOUT_VERSION
-    columns: int = Field(ge=1, le=MAX_COLUMNS)
+class LayoutPage(BaseModel):
+    id: str = Field(min_length=1)
     rows: int = Field(ge=1, le=MAX_ROWS)
     cells: list[LayoutCell] = Field(default_factory=list)
 
+
+class Layout(BaseModel):
+    version: int = LAYOUT_VERSION
+    columns: int = Field(ge=1, le=MAX_COLUMNS)
+    pages: list[LayoutPage] = Field(min_length=1, max_length=MAX_PAGES)
+
     @model_validator(mode="after")
-    def _cells_fit_the_grid(self) -> "Layout":
+    def _is_consistent(self) -> "Layout":
         if self.version != LAYOUT_VERSION:
             raise ValueError(f"Unsupported layout version {self.version}")
 
-        ids: set[str] = set()
+        page_ids: set[str] = set()
+        cell_ids: set[str] = set()
+        for page in self.pages:
+            if page.id in page_ids:
+                raise ValueError(f"Duplicate page id {page.id!r}")
+            page_ids.add(page.id)
+            self._check_cells(page, cell_ids)
+
+        return self
+
+    def _check_cells(self, page: LayoutPage, cell_ids: set[str]) -> None:
         occupied: dict[tuple[int, int], str] = {}
 
-        for cell in self.cells:
-            if cell.id in ids:
+        for cell in page.cells:
+            if cell.id in cell_ids:
                 raise ValueError(f"Duplicate cell id {cell.id!r}")
-            ids.add(cell.id)
+            cell_ids.add(cell.id)
 
-            if cell.x + cell.w > self.columns or cell.y + cell.h > self.rows:
-                raise ValueError(f"Cell {cell.id!r} doesn't fit into {self.columns}x{self.rows}")
+            if cell.x + cell.w > self.columns or cell.y + cell.h > page.rows:
+                raise ValueError(f"Cell {cell.id!r} doesn't fit into {self.columns}x{page.rows}")
 
             for x in range(cell.x, cell.x + cell.w):
                 for y in range(cell.y, cell.y + cell.h):
                     other = occupied.setdefault((x, y), cell.id)
                     if other != cell.id:
                         raise ValueError(f"Cells {other!r} and {cell.id!r} overlap")
-
-        return self

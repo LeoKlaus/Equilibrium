@@ -46,16 +46,48 @@ def test_amplifier_volume_wins_over_player_volume():
     amplifier = make_device(DeviceType.AMPLIFIER, 10, RemoteButton.VOLUME_UP)
     player = make_device(DeviceType.PLAYER, 20, RemoteButton.VOLUME_UP, RemoteButton.VOLUME_DOWN)
 
-    assert assigned_ids([player, amplifier]) == {
-        RemoteButton.VOLUME_UP: 10,
-        RemoteButton.VOLUME_DOWN: 21,
-    }
+    assert assigned_ids([player, amplifier]) == {RemoteButton.VOLUME_UP: 10}
 
 
 def test_player_provides_volume_without_amplifier():
     player = make_device(DeviceType.PLAYER, 20, RemoteButton.VOLUME_UP)
 
     assert assigned_ids([player]) == {RemoteButton.VOLUME_UP: 20}
+
+
+def test_display_provides_volume_when_nothing_else_can():
+    amplifier = make_device(DeviceType.AMPLIFIER, 10, RemoteButton.PLAY)
+    player = make_device(DeviceType.PLAYER, 20, RemoteButton.SELECT)
+    display = make_device(DeviceType.DISPLAY, 30, RemoteButton.VOLUME_UP, RemoteButton.MUTE)
+
+    assert assigned_ids([amplifier, player, display]) == {
+        RemoteButton.SELECT: 20,
+        RemoteButton.VOLUME_UP: 30,
+        RemoteButton.MUTE: 31,
+    }
+
+
+def test_volume_is_not_split_between_devices():
+    amplifier = make_device(DeviceType.AMPLIFIER, 10, RemoteButton.MUTE)
+    player = make_device(DeviceType.PLAYER, 20, RemoteButton.VOLUME_UP)
+
+    assert assigned_ids([amplifier, player]) == {RemoteButton.MUTE: 10}
+
+
+def test_transport_and_home_belong_to_the_player():
+    player = make_device(DeviceType.PLAYER, 20, RemoteButton.NEXT_TRACK, RemoteButton.PREVIOUS_TRACK, RemoteButton.HOME)
+
+    assert assigned_ids([player]) == {
+        RemoteButton.NEXT_TRACK: 20,
+        RemoteButton.PREVIOUS_TRACK: 21,
+        RemoteButton.HOME: 22,
+    }
+
+
+def test_power_buttons_are_never_assigned():
+    player = make_device(DeviceType.PLAYER, 20, RemoteButton.POWER_TOGGLE, RemoteButton.POWER_ON)
+
+    assert assign_buttons([player]) == {}
 
 
 def test_display_is_used_when_there_is_no_player():

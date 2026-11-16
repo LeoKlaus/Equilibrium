@@ -1,5 +1,6 @@
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
+from sqlalchemy import JSON, Column
 from sqlmodel import Field, Relationship, SQLModel
 
 from api.models.macro import Macro, MacroWithCommands, SceneMacroLink
@@ -43,6 +44,7 @@ class Scene(SceneBase, table=True):
     macros: list[Macro] = Relationship(back_populates="scenes", link_model=SceneMacroLink)
     bluetooth_address: str | None = Field(default=None)
     keymap: str | None = Field(default=None)
+    layout: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON), exclude=True)
 
 class SceneWithRelationships(SceneBase):
     id: int | None

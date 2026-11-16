@@ -1,5 +1,6 @@
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
+from sqlalchemy import JSON, Column
 from sqlmodel import Field, Relationship, SQLModel
 
 from api.models.device_type import DeviceType
@@ -27,6 +28,7 @@ class Device(DeviceBase, table=True):
     image_id: int | None = Field(default=None, foreign_key="userimage.id", ondelete="SET NULL")
     image: "UserImage" = Relationship(back_populates="devices")
     macros: list[Macro] = Relationship(back_populates="devices", link_model=DeviceMacroLink)
+    layout: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON), exclude=True)
 
 class DeviceWithRelationships(DeviceBase):
     id: int | None

@@ -86,7 +86,9 @@ idna==3.20
     #   httpx2
     #   requests
 ifaddr==0.2.0
-    # via zeroconf
+    # via
+    #   -r requirements.in
+    #   zeroconf
 jh2==5.0.15
     # via urllib3-future
 jinja2==3.1.6

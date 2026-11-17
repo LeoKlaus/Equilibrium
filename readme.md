@@ -69,6 +69,12 @@ unpaired device connects within about a minute of starting the advertisement
 (e.g. in `.env`) to turn that off; pairing can then still be manually started with
 `POST /bluetooth/start_pairing`.
 
+Browsers only let a web app call the API if the hub allows it. By default, that's
+every web app served from the hub's own host (`localhost`, its hostname and its IPv4
+addresses at startup). To allow other hosts, list them in `CORS_ALLOWED_HOSTS`
+(comma separated, hostnames without ports, e.g. `CORS_ALLOWED_HOSTS=my-laptop.local,192.168.1.50`
+in `.env`).
+
 ## Pictures
 
 ### The Hub

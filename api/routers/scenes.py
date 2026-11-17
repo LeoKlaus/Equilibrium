@@ -6,9 +6,11 @@ from sqlmodel import select
 from api.dependencies import KeymapResolverDep, SceneManagerDep
 from api.models import Macro
 from api.models.device import Device
+from api.models.layout import Layout, LayoutResponse
 from api.models.scene import Scene, ScenePost, SceneWithRelationships, SceneWithRelationshipsAndFullDevices
 from api.models.user_image import UserImage
 from db_manager.db_manager import SessionDep
+from hub.layout_generator import default_scene_layout
 from hub.scene_manager import NoActiveSceneError, SceneNotFoundError
 
 router = APIRouter(
@@ -199,3 +201,39 @@ async def stop_current_scene(scene_manager: SceneManagerDep):
         raise HTTPException(status_code=404, detail=str(e)) from e
 
     return "Stopped current scene."
+
+
+def _layout_response(scene: Scene) -> LayoutResponse:
+    if scene.layout is None:
+        return LayoutResponse(is_default=True, layout=default_scene_layout(scene))
+    return LayoutResponse(is_default=False, layout=Layout.model_validate(scene.layout))
+
+
+@router.get("/{scene_id}/layout", response_model=LayoutResponse, description="Returns the saved layout, or the generated default if none was saved.")
+def read_scene_layout(scene_id: int, session: SessionDep) -> LayoutResponse:
+    scene = session.get(Scene, scene_id)
+    if not scene:
+        raise HTTPException(status_code=404, detail="Scene not found")
+    return _layout_response(scene)
+
+
+@router.put("/{scene_id}/layout", response_model=LayoutResponse)
+def save_scene_layout(scene_id: int, layout: Layout, session: SessionDep) -> LayoutResponse:
+    scene = session.get(Scene, scene_id)
+    if not scene:
+        raise HTTPException(status_code=404, detail="Scene not found")
+    scene.layout = layout.model_dump(mode="json")
+    session.add(scene)
+    session.commit()
+    return _layout_response(scene)
+
+
+@router.delete("/{scene_id}/layout", response_model=LayoutResponse, description="Discards the saved layout and returns the generated default.")
+def reset_scene_layout(scene_id: int, session: SessionDep) -> LayoutResponse:
+    scene = session.get(Scene, scene_id)
+    if not scene:
+        raise HTTPException(status_code=404, detail="Scene not found")
+    scene.layout = None
+    session.add(scene)
+    session.commit()
+    return _layout_response(scene)

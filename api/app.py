@@ -4,7 +4,7 @@ from starlette.responses import RedirectResponse
 
 from api.lifespan import lifespan, lifespan_dev
 from api.models.server_info import ServerInfo
-from api.routers import commands, devices, images, macros, scenes, system, websockets
+from api.routers import commands, devices, images, layout, macros, scenes, system, websockets
 
 
 def app_generator(dev: bool = False, port: int = 8000):
@@ -15,6 +15,7 @@ def app_generator(dev: bool = False, port: int = 8000):
     app.include_router(commands.router)
     app.include_router(devices.router)
     app.include_router(images.router)
+    app.include_router(layout.router)
     app.include_router(macros.router)
     app.include_router(scenes.router)
     app.include_router(websockets.router)

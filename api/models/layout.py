@@ -159,3 +159,35 @@ class Layout(BaseModel):
                     other = occupied.setdefault((x, y), cell.id)
                     if other != cell.id:
                         raise ValueError(f"Cells {other!r} and {cell.id!r} overlap")
+
+
+class LayoutResponse(BaseModel):
+    is_default: bool
+    layout: Layout
+
+
+class ComponentInfo(BaseModel):
+    type: str
+    min_w: int
+    min_h: int
+    max_w: int | None
+    max_h: int | None
+
+
+class LayoutCatalog(BaseModel):
+    max_columns: int
+    max_rows: int
+    max_pages: int
+    components: list[ComponentInfo]
+
+
+def layout_catalog() -> LayoutCatalog:
+    return LayoutCatalog(
+        max_columns=MAX_COLUMNS,
+        max_rows=MAX_ROWS,
+        max_pages=MAX_PAGES,
+        components=[
+            ComponentInfo(type=name, min_w=spec.min_w, min_h=spec.min_h, max_w=spec.max_w, max_h=spec.max_h)
+            for name, spec in COMPONENTS.items()
+        ],
+    )

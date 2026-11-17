@@ -4,8 +4,10 @@ from fastapi import APIRouter, HTTPException
 from sqlmodel import select
 
 from api.models.device import Device, DevicePost, DeviceWithRelationships
+from api.models.layout import Layout, LayoutResponse
 from api.models.user_image import UserImage
 from db_manager.db_manager import SessionDep
+from hub.layout_generator import default_device_layout
 
 router = APIRouter(
     prefix="/devices",
@@ -67,3 +69,38 @@ def create_device(device: DevicePost, session: SessionDep) -> Device:
     session.commit()
     session.refresh(db_device)
     return db_device
+
+def _layout_response(device: Device) -> LayoutResponse:
+    if device.layout is None:
+        return LayoutResponse(is_default=True, layout=default_device_layout(device))
+    return LayoutResponse(is_default=False, layout=Layout.model_validate(device.layout))
+
+
+@router.get("/{device_id}/layout", response_model=LayoutResponse, description="Returns the saved layout, or the generated default if none was saved.")
+def read_device_layout(device_id: int, session: SessionDep) -> LayoutResponse:
+    device = session.get(Device, device_id)
+    if not device:
+        raise HTTPException(status_code=404, detail="Device not found")
+    return _layout_response(device)
+
+
+@router.put("/{device_id}/layout", response_model=LayoutResponse)
+def save_device_layout(device_id: int, layout: Layout, session: SessionDep) -> LayoutResponse:
+    device = session.get(Device, device_id)
+    if not device:
+        raise HTTPException(status_code=404, detail="Device not found")
+    device.layout = layout.model_dump(mode="json")
+    session.add(device)
+    session.commit()
+    return _layout_response(device)
+
+
+@router.delete("/{device_id}/layout", response_model=LayoutResponse, description="Discards the saved layout and returns the generated default.")
+def reset_device_layout(device_id: int, session: SessionDep) -> LayoutResponse:
+    device = session.get(Device, device_id)
+    if not device:
+        raise HTTPException(status_code=404, detail="Device not found")
+    device.layout = None
+    session.add(device)
+    session.commit()
+    return _layout_response(device)

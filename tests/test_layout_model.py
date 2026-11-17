@@ -8,12 +8,12 @@ def cell(id="a", x=0, y=0, w=1, h=1, type="button", config=None):
     return {"id": id, "x": x, "y": y, "w": w, "h": h, "type": type, "config": config or {}}
 
 
-def page(*cells, id="main", rows=10):
-    return {"id": id, "rows": rows, "cells": list(cells)}
+def page(*cells, id="main", columns=6, rows=10):
+    return {"id": id, "columns": columns, "rows": rows, "cells": list(cells)}
 
 
 def layout(*cells, columns=6, rows=10, **extra):
-    return {"columns": columns, "pages": [page(*cells, rows=rows)], **extra}
+    return {"pages": [page(*cells, columns=columns, rows=rows)], **extra}
 
 
 def test_valid_layout_round_trips_unchanged():
@@ -126,20 +126,20 @@ def test_dpad_accepts_corner_slots():
 
 
 def test_the_same_coordinates_can_be_used_on_different_pages():
-    data = {"columns": 5, "pages": [page(cell("a"), id="one"), page(cell("b"), id="two")]}
+    data = {"pages": [page(cell("a"), id="one"), page(cell("b"), id="two")]}
 
     assert len(Layout.model_validate(data).pages) == 2
 
 
 def test_ids_must_be_unique_across_pages():
     with pytest.raises(ValidationError, match="Duplicate cell"):
-        Layout.model_validate({"columns": 5, "pages": [page(cell("a"), id="one"), page(cell("a"), id="two")]})
+        Layout.model_validate({"pages": [page(cell("a"), id="one"), page(cell("a"), id="two")]})
     with pytest.raises(ValidationError, match="Duplicate page"):
-        Layout.model_validate({"columns": 5, "pages": [page(id="one"), page(id="one")]})
+        Layout.model_validate({"pages": [page(id="one"), page(id="one")]})
 
 
 def test_each_page_has_its_own_row_count():
-    data = {"columns": 5, "pages": [page(cell("a", y=3), id="one", rows=4), page(cell("b", y=3), id="two", rows=2)]}
+    data = {"pages": [page(cell("a", y=3), id="one", rows=4), page(cell("b", y=3), id="two", rows=2)]}
 
     with pytest.raises(ValidationError, match="fit"):
         Layout.model_validate(data)
@@ -149,6 +149,15 @@ def test_page_count_is_limited():
     pages = [page(id=str(i)) for i in range(MAX_PAGES + 1)]
 
     with pytest.raises(ValidationError):
-        Layout.model_validate({"columns": 5, "pages": pages})
+        Layout.model_validate({"pages": pages})
     with pytest.raises(ValidationError):
-        Layout.model_validate({"columns": 5, "pages": []})
+        Layout.model_validate({"pages": []})
+
+
+def test_each_page_has_its_own_column_count():
+    wide = page(cell("a", x=4), id="wide", columns=5)
+    narrow = page(cell("b", x=2), id="narrow", columns=3)
+
+    Layout.model_validate({"pages": [wide, narrow]})
+    with pytest.raises(ValidationError, match="fit"):
+        Layout.model_validate({"pages": [wide, page(cell("c", x=3), id="narrow", columns=3)]})

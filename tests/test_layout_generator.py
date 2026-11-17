@@ -44,7 +44,7 @@ COLORS = (B.RED, B.GREEN, B.YELLOW, B.BLUE)
 def test_device_without_controls_gets_one_empty_page():
     layout = default_device_layout(device(DeviceType.OTHER))
 
-    assert layout.columns == 5
+    assert layout.pages[0].columns == 5
     assert len(layout.pages) == 1
     assert layout.pages[0].cells == [] and layout.pages[0].rows == 1
 
@@ -139,6 +139,7 @@ def test_numpad_is_the_last_block_and_stays_on_the_first_page_when_it_fits():
     layout = default_device_layout(player(*DIRECTIONS, B.PLAY, B.PAUSE, *DIGITS, first_id=1))
 
     assert len(layout.pages) == 1
+    assert layout.pages[0].columns == 5
     numpad = cells(layout)["numpad"]
     assert box(numpad) == (1, 4, 3, 4)
     assert numpad.config == {"digits": {"0": {"command_id": 8}, "1": {"command_id": 9}, "2": {"command_id": 10}}}
@@ -149,8 +150,9 @@ def test_numpad_moves_to_the_second_page_when_the_first_is_full():
 
     assert len(layout.pages) == 2
     assert {"colors"} <= set(cells(layout, 0)) and "numpad" not in cells(layout, 0)
-    assert box(cells(layout, 1)["numpad"]) == (1, 0, 3, 4)
-    assert layout.pages[1].rows == 4
+    assert box(cells(layout, 1)["numpad"]) == (0, 0, 3, 4)
+    assert (layout.pages[1].columns, layout.pages[1].rows) == (3, 4)
+    assert layout.pages[0].columns == 5
 
 
 def test_no_digits_means_no_numpad():

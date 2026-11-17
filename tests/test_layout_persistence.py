@@ -13,7 +13,7 @@ from api.models.scene import Scene
 from api.routers import devices, scenes
 from db_manager.db_manager import get_session
 
-LAYOUT = {"version": 1, "columns": 5, "pages": [{"id": "page-1", "rows": 1, "cells": []}]}
+LAYOUT = {"version": 1, "pages": [{"id": "page-1", "columns": 5, "rows": 1, "cells": []}]}
 PREVIOUS_REVISION = "6ed74759fd50"
 
 

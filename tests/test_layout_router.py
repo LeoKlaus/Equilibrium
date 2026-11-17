@@ -16,8 +16,7 @@ from db_manager.db_manager import get_session
 
 SAVED = {
     "version": 1,
-    "columns": 4,
-    "pages": [{"id": "mine", "rows": 2, "cells": [
+    "pages": [{"id": "mine", "columns": 4, "rows": 2, "cells": [
         {"id": "ok", "type": "button", "x": 0, "y": 0, "w": 2, "h": 1, "config": {"command_id": 1, "label": "OK"}},
     ]}],
 }
@@ -56,7 +55,7 @@ def test_default_layout_is_generated_when_none_is_saved(client, path):
     body = client.get(path).json()
 
     assert body["is_default"] is True
-    assert body["layout"]["columns"] == 5
+    assert body["layout"]["pages"][0]["columns"] == 5
     dpad = body["layout"]["pages"][0]["cells"][0]
     assert dpad["type"] == "dpad" and dpad["config"] == {"up": {"command_id": 1}}
 
@@ -73,10 +72,24 @@ def test_saved_layout_is_returned_instead_of_the_default(client, path):
 
 def test_saving_again_replaces_the_layout(client, path):
     client.put(path, json=SAVED)
-    other = {**SAVED, "columns": 6}
+    other = {**SAVED, "pages": [{**SAVED["pages"][0], "columns": 6}]}
 
-    assert client.put(path, json=other).json()["layout"]["columns"] == 6
-    assert client.get(path).json()["layout"]["columns"] == 6
+    assert client.put(path, json=other).json()["layout"]["pages"][0]["columns"] == 6
+    assert client.get(path).json()["layout"]["pages"][0]["columns"] == 6
+
+
+def test_a_saved_layout_that_is_no_longer_valid_falls_back_to_the_default(client, db_engine, path):
+    with Session(db_engine) as session:
+        for model in (Device, Scene):
+            row = session.get(model, 1)
+            row.layout = {"version": 1, "columns": 4, "pages": [{"id": "old", "rows": 2, "cells": []}]}
+            session.add(row)
+        session.commit()
+
+    body = client.get(path).json()
+
+    assert body["is_default"] is True
+    assert body["layout"]["pages"][0]["columns"] == 5
 
 
 def test_reset_discards_the_saved_layout_and_returns_the_default(client, path):
@@ -90,13 +103,13 @@ def test_reset_discards_the_saved_layout_and_returns_the_default(client, path):
 
 
 def test_invalid_layouts_are_rejected_and_not_saved(client, path):
-    overlapping = {**SAVED, "pages": [{"id": "p", "rows": 2, "cells": [
+    overlapping = {**SAVED, "pages": [{"id": "p", "columns": 4, "rows": 2, "cells": [
         {"id": "a", "type": "button", "x": 0, "y": 0, "w": 1, "h": 1, "config": {}},
         {"id": "b", "type": "button", "x": 0, "y": 0, "w": 1, "h": 1, "config": {}},
     ]}]}
 
     assert client.put(path, json=overlapping).status_code == 422
-    assert client.put(path, json={"columns": 0, "pages": []}).status_code == 422
+    assert client.put(path, json={"pages": []}).status_code == 422
     assert client.get(path).json()["is_default"] is True
 
 

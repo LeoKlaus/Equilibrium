@@ -3,6 +3,7 @@ from collections.abc import Sequence
 from fastapi import APIRouter, HTTPException
 from sqlmodel import select
 
+from api.layout_response import layout_response
 from api.models.device import Device, DevicePost, DeviceWithRelationships
 from api.models.layout import Layout, LayoutResponse
 from api.models.user_image import UserImage
@@ -71,9 +72,7 @@ def create_device(device: DevicePost, session: SessionDep) -> Device:
     return db_device
 
 def _layout_response(device: Device) -> LayoutResponse:
-    if device.layout is None:
-        return LayoutResponse(is_default=True, layout=default_device_layout(device))
-    return LayoutResponse(is_default=False, layout=Layout.model_validate(device.layout))
+    return layout_response(device.layout, lambda: default_device_layout(device))
 
 
 @router.get("/{device_id}/layout", response_model=LayoutResponse, description="Returns the saved layout, or the generated default if none was saved.")

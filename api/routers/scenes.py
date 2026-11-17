@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException
 from sqlmodel import select
 
 from api.dependencies import KeymapResolverDep, SceneManagerDep
+from api.layout_response import layout_response
 from api.models import Macro
 from api.models.device import Device
 from api.models.layout import Layout, LayoutResponse
@@ -204,9 +205,7 @@ async def stop_current_scene(scene_manager: SceneManagerDep):
 
 
 def _layout_response(scene: Scene) -> LayoutResponse:
-    if scene.layout is None:
-        return LayoutResponse(is_default=True, layout=default_scene_layout(scene))
-    return LayoutResponse(is_default=False, layout=Layout.model_validate(scene.layout))
+    return layout_response(scene.layout, lambda: default_scene_layout(scene))
 
 
 @router.get("/{scene_id}/layout", response_model=LayoutResponse, description="Returns the saved layout, or the generated default if none was saved.")

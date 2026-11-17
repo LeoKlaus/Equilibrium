@@ -119,13 +119,13 @@ class LayoutCell(BaseModel):
 
 class LayoutPage(BaseModel):
     id: str = Field(min_length=1)
+    columns: int = Field(ge=1, le=MAX_COLUMNS)
     rows: int = Field(ge=1, le=MAX_ROWS)
     cells: list[LayoutCell] = Field(default_factory=list)
 
 
 class Layout(BaseModel):
     version: int = LAYOUT_VERSION
-    columns: int = Field(ge=1, le=MAX_COLUMNS)
     pages: list[LayoutPage] = Field(min_length=1, max_length=MAX_PAGES)
 
     @model_validator(mode="after")
@@ -139,11 +139,12 @@ class Layout(BaseModel):
             if page.id in page_ids:
                 raise ValueError(f"Duplicate page id {page.id!r}")
             page_ids.add(page.id)
-            self._check_cells(page, cell_ids)
+            Layout._check_cells(page, cell_ids)
 
         return self
 
-    def _check_cells(self, page: LayoutPage, cell_ids: set[str]) -> None:
+    @staticmethod
+    def _check_cells(page: LayoutPage, cell_ids: set[str]) -> None:
         occupied: dict[tuple[int, int], str] = {}
 
         for cell in page.cells:
@@ -151,8 +152,8 @@ class Layout(BaseModel):
                 raise ValueError(f"Duplicate cell id {cell.id!r}")
             cell_ids.add(cell.id)
 
-            if cell.x + cell.w > self.columns or cell.y + cell.h > page.rows:
-                raise ValueError(f"Cell {cell.id!r} doesn't fit into {self.columns}x{page.rows}")
+            if cell.x + cell.w > page.columns or cell.y + cell.h > page.rows:
+                raise ValueError(f"Cell {cell.id!r} doesn't fit into {page.columns}x{page.rows}")
 
             for x in range(cell.x, cell.x + cell.w):
                 for y in range(cell.y, cell.y + cell.h):

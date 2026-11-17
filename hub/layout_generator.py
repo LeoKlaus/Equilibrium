@@ -153,12 +153,16 @@ def _paginate(units: list[_Unit]) -> list[dict]:
         used += unit.height
     pages.append((cells, max(used, 1)))
 
-    return [
-        {"id": f"page-{number}", "rows": rows, "cells": page_cells}
-        for number, (page_cells, rows) in enumerate(pages[:MAX_PAGES], start=1)
-    ]
+    return [_page(number, page_cells, rows) for number, (page_cells, rows) in enumerate(pages[:MAX_PAGES], start=1)]
+
+
+def _page(number: int, cells: list[dict], rows: int) -> dict:
+    """A page of its own for the number pad only needs the pad's width."""
+    if len(cells) == 1 and cells[0]["type"] == "numpad":
+        return {"id": f"page-{number}", "columns": NUMPAD_WIDTH, "rows": rows, "cells": [{**cells[0], "x": 0}]}
+    return {"id": f"page-{number}", "columns": COLUMNS, "rows": rows, "cells": cells}
 
 
 def _build(buttons: dict[RemoteButton, Command], inputs: list[Command]) -> Layout:
     units = _input_units(inputs) + _pad_units(buttons) + _bottom_units(buttons)
-    return Layout.model_validate({"columns": COLUMNS, "pages": _paginate(units)})
+    return Layout.model_validate({"pages": _paginate(units)})

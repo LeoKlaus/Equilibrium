@@ -17,6 +17,7 @@ class Slot(BaseModel):
     command_id: int | None = None
     label: str | None = None
     icon_id: int | None = None
+    symbol: str | None = None
 
 
 class ButtonConfig(Slot):

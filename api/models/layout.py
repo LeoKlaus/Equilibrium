@@ -114,8 +114,15 @@ class LayoutCell(BaseModel):
         if (spec.max_w is not None and self.w > spec.max_w) or (spec.max_h is not None and self.h > spec.max_h):
             raise ValueError(f"{self.type} can be at most {spec.max_w or 'any'}x{spec.max_h or 'any'}, got {self.w}x{self.h}")
 
-        spec.config.model_validate(self.config)
+        config = spec.config.model_validate(self.config)
+        self._fits_controls(config)
         return self
+
+    def _fits_controls(self, config: BaseModel) -> None:
+        if isinstance(config, TransportConfig) and len(config.buttons) > self.w * self.h:
+            raise ValueError(f"transport of {self.w}x{self.h} can hold at most {self.w * self.h} buttons, got {len(config.buttons)}")
+        if isinstance(config, RockerConfig) and config.center is not None and self.h < 3:
+            raise ValueError(f"rocker with a center control needs a height of at least 3, got {self.h}")
 
 
 class LayoutPage(BaseModel):

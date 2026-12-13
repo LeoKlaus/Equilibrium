@@ -87,6 +87,22 @@ def test_component_maximum_size_is_enforced():
         Layout.model_validate(layout(cell(w=3, h=2, type="rocker")))
 
 
+def test_transport_cannot_hold_more_buttons_than_its_size():
+    buttons = [{"command_id": i} for i in range(7)]
+    Layout.model_validate(layout(cell(w=4, h=2, type="transport", config={"buttons": buttons})))
+
+    with pytest.raises(ValidationError, match="at most 6 buttons"):
+        Layout.model_validate(layout(cell(w=3, h=2, type="transport", config={"buttons": buttons})))
+
+
+def test_rocker_center_needs_room_for_a_third_row():
+    config = {"plus": {"command_id": 1}, "minus": {"command_id": 2}, "center": {"command_id": 3}}
+    Layout.model_validate(layout(cell(w=1, h=3, type="rocker", config=config)))
+
+    with pytest.raises(ValidationError, match="height of at least 3"):
+        Layout.model_validate(layout(cell(w=1, h=2, type="rocker", config=config)))
+
+
 def test_unknown_component_types_are_kept_with_any_config():
     parsed = Layout.model_validate(layout(cell(type="gauge", w=2, h=2, config={"anything": [1, 2]})))
 

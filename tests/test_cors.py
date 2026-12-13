@@ -9,6 +9,12 @@ from api.cors import ALLOWED_HOSTS_ENV, allowed_origin_regex, configured_hosts, 
 ORIGIN_ON_HUB = "http://192.168.1.20:8080"
 
 
+@pytest.fixture(autouse=True)
+def web_dir(tmp_path, monkeypatch):
+    (tmp_path / "web").mkdir()
+    monkeypatch.chdir(tmp_path)
+
+
 @pytest.fixture
 def client(monkeypatch) -> TestClient:
     monkeypatch.setattr("api.app.own_hosts", lambda: {"192.168.1.20", "hub.local", "localhost"})

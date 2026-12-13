@@ -127,6 +127,18 @@ def test_update_device_only_changes_fields_that_were_sent(db_engine):
     assert body["manufacturer"] == "Sony"
 
 
+def test_device_symbol_can_be_set_and_cleared(db_engine):
+    client = _client_for(db_engine)
+
+    created = client.post("/devices/", json={"name": "Lamp", "symbol": "light"})
+    device_id = created.json()["id"]
+    assert created.json()["symbol"] == "light"
+
+    client.patch(f"/devices/{device_id}", json={"name": "Lamp", "symbol": None})
+
+    assert client.get(f"/devices/{device_id}").json()["symbol"] is None
+
+
 def test_update_device_with_valid_image_id_associates_it(db_engine):
     device_id = _create_device(db_engine)
     image_id = _create_image(db_engine)

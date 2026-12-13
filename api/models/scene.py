@@ -16,6 +16,7 @@ class SceneDeviceLink(SQLModel, table=True):
 
 class SceneBase(SQLModel):
     name: str | None = Field(index=True)
+    symbol: str | None = Field(default=None)
 
 class ScenePost(SceneBase):
     image_id: int | None = Field(default=None)

@@ -17,6 +17,7 @@ class DeviceBase(SQLModel):
     model: str | None = Field(default=None)
     type: DeviceType = Field(default=DeviceType.OTHER)
     bluetooth_address: str | None = Field(default=None)
+    symbol: str | None = Field(default=None)
 
 class DevicePost(DeviceBase):
     image_id: int | None = Field(default=None)

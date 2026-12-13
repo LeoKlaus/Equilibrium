@@ -246,6 +246,18 @@ def test_get_scene_returns_full_device_details(db_engine):
     assert devices[0]["manufacturer"] == "Sony"
 
 
+def test_scene_symbol_can_be_set_and_cleared(db_engine):
+    client = _client_for(db_engine)
+
+    created = client.post("/scenes/", json={"name": "Movie", "symbol": "film"})
+    scene_id = created.json()["id"]
+    assert created.json()["symbol"] == "film"
+
+    client.patch(f"/scenes/{scene_id}", json={"name": "Movie", "symbol": None})
+
+    assert client.get(f"/scenes/{scene_id}").json()["symbol"] is None
+
+
 def test_update_scene_returns_404_when_missing(db_engine):
     client = _client_for(db_engine)
 

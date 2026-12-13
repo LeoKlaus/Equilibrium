@@ -5,6 +5,34 @@ on:
   pull_request:
 
 jobs:
+  lock:
+    name: Lock files up to date
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+
+      # Pinned: a different uv version could format the lock files differently
+      - run: pip install uv==0.13.8
+
+      # Re-resolves without --upgrade, so versions that already satisfy the
+      # .in files stay put and this only changes the lock files if they are
+      # out of sync with the .in files.
+      - name: Regenerate lock files
+        run: scripts/compile_requirements.sh
+
+      - name: Check lock files are unchanged
+        run: |
+          if ! git diff --exit-code -- requirements.txt requirements-dev.txt; then
+            echo "::error::requirements.txt / requirements-dev.txt don't match the .in files. Run scripts/compile_requirements.sh and commit the result."
+            exit 1
+          fi
+
   test:
     runs-on: ubuntu-latest
     permissions:

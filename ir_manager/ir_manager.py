@@ -1,6 +1,7 @@
 import asyncio
 import atexit
 import logging
+import threading
 from asyncio import Task
 from collections.abc import Awaitable, Callable
 from typing import ClassVar
@@ -222,40 +223,47 @@ class IrManager(ActionExecutor):
                 p1[i] = round((p1[i] + p2[i]) / 2.0)
             return True
 
+        stop_listening = threading.Event()
+
         async def receive_valid_code() -> list[int]:
             """Blocks until a code long enough to be a real press (not
             noise/a repeat) is captured, notifying the client and
             retrying on anything shorter."""
             loop = asyncio.get_running_loop()
             while True:
-                code = await loop.run_in_executor(None, self.rx.receive_code)
+                code = await loop.run_in_executor(None, self.rx.receive_code, stop_listening)
                 if len(code) > _MIN_CODE_LENGTH:
                     normalise(code)
                     return code
                 await send_message(WebsocketIrResponse.SHORT_CODE)
 
-        await send_message(WebsocketIrResponse.PRESS_KEY)
-        press_1 = await receive_valid_code()
+        try:
+            await asyncio.get_running_loop().run_in_executor(None, self.rx.flush)
 
-        match = False
-        tries = 0
+            await send_message(WebsocketIrResponse.PRESS_KEY)
+            press_1 = await receive_valid_code()
 
-        while not match:
-            if tries > 4:
-                await send_message(WebsocketIrResponse.TOO_MANY_RETRIES)
-                return None
+            match = False
+            tries = 0
 
-            await send_message(WebsocketIrResponse.REPEAT_KEY)
-            press_2 = await receive_valid_code()
+            while not match:
+                if tries > 4:
+                    await send_message(WebsocketIrResponse.TOO_MANY_RETRIES)
+                    return None
 
-            the_same = compare(press_1, press_2)
+                await send_message(WebsocketIrResponse.REPEAT_KEY)
+                press_2 = await receive_valid_code()
 
-            if the_same:
-                match = True
+                the_same = compare(press_1, press_2)
 
-            tries += 1
+                if the_same:
+                    match = True
 
-        return press_1
+                tries += 1
+
+            return press_1
+        finally:
+            stop_listening.set()
 
     def cancel_recording(self):
         if self.recording_task is not None and not self.recording_task.cancelled():

@@ -18,7 +18,9 @@ Reference: https://www.kernel.org/doc/html/latest/userspace-api/media/rc/lirc-de
 import fcntl
 import glob
 import os
+import select
 import struct
+import threading
 
 _IOC_NONE = 0
 _IOC_WRITE = 1
@@ -57,6 +59,9 @@ LIRC_VALUE_MASK = 0x00FFFFFF
 # as the driver-level idle timeout, replacing pigpio's separate
 # set_watchdog() call with one kernel-driven mechanism.
 _DEFAULT_TIMEOUT_US = 20_000
+
+# How often a blocked receive_code() wakes up to check whether it was cancelled.
+_CANCEL_POLL_S = 0.1
 
 
 def _get_features(fd: int) -> int:
@@ -126,6 +131,7 @@ class LircReceiver:
 
     def __init__(self, device: str | None = None, timeout_us: int = _DEFAULT_TIMEOUT_US) -> None:
         self.path = device if device is not None else find_rec_device()
+        self._lock = threading.Lock()
         self._fd = os.open(self.path, os.O_RDONLY)
         fcntl.ioctl(self._fd, LIRC_SET_REC_MODE, struct.pack("I", LIRC_MODE_MODE2))
         fcntl.ioctl(self._fd, LIRC_SET_REC_TIMEOUT, struct.pack("I", timeout_us))
@@ -133,7 +139,15 @@ class LircReceiver:
     def close(self) -> None:
         os.close(self._fd)
 
-    def receive_code(self) -> list[int]:
+    def flush(self) -> None:
+        """Discards whatever the driver has already buffered. Would otherwise be taken for
+        the first press of the next recording."""
+        with self._lock:
+            while select.select([self._fd], [], [], 0)[0]:
+                if not os.read(self._fd, 4096):
+                    break
+
+    def receive_code(self, cancel: threading.Event | None = None) -> list[int]:
         """Blocks until a full code is captured - ended by the driver's
         own timeout record once the line goes idle - and returns it.
         Leading noise before the first real pulse is dropped, since our
@@ -141,9 +155,23 @@ class LircReceiver:
         A trailing space, if the driver reports one explicitly before
         the timeout rather than just going quiet, is dropped too, so
         the result always ends on a pulse - matching what
-        LircTransmitter.transmit() (and our stored format) requires."""
+        LircTransmitter.transmit() (and our stored format) requires.
+
+        A blocking read can't be interrupted from outside, so the wait is
+        polled: once `cancel` is set this returns an empty list within
+        _CANCEL_POLL_S instead of lingering and swallowing the next
+        press. The device lock is held meanwhile, so a following flush()
+        or receive_code() can't start before the cancelled read has let go."""
+        with self._lock:
+            return self._read_code(cancel)
+
+    def _read_code(self, cancel: threading.Event | None) -> list[int]:
         code: list[int] = []
         while True:
+            if not select.select([self._fd], [], [], _CANCEL_POLL_S)[0]:
+                if cancel is not None and cancel.is_set():
+                    return []
+                continue
             (value,) = struct.unpack("I", os.read(self._fd, 4))
             kind = value & LIRC_MODE2_MASK
             duration = value & LIRC_VALUE_MASK

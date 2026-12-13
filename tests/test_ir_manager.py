@@ -49,8 +49,13 @@ class FakeLircReceiver:
 
     def __init__(self, codes: list[list[int]] | None = None):
         self._codes = list(codes) if codes is not None else []
+        self.events: list[str] = []
 
-    def receive_code(self) -> list[int]:
+    def flush(self) -> None:
+        self.events.append("flush")
+
+    def receive_code(self, cancel=None) -> list[int]:
+        self.events.append("receive")
         return self._codes.pop(0)
 
     def close(self):
@@ -189,6 +194,15 @@ async def test_record_command_returns_the_code_when_two_presses_match():
     result = await manager.record_command("Power")
 
     assert result == _CODE_A
+
+
+async def test_record_command_flushes_the_receiver_before_listening():
+    rx = FakeLircReceiver(codes=[_CODE_A, _CODE_A])
+    manager = _ir_manager(rx=rx)
+
+    await manager.record_command("Power")
+
+    assert rx.events == ["flush", "receive", "receive"]
 
 
 async def test_record_command_retries_on_a_short_code():

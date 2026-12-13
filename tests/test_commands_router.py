@@ -296,6 +296,87 @@ def test_create_command_with_valid_device_id_associates_it(db_engine):
     assert response.json()["device"]["id"] == device_id
 
 
+def test_update_command_returns_404_when_missing(db_engine):
+    client = _client_for(db_engine)
+
+    response = client.put("/commands/999", json=_payload())
+
+    assert response.status_code == 404
+
+
+def test_update_command_replaces_fields_and_keeps_the_id(db_engine):
+    command_id = _create_command(db_engine, name="Old", host="http://old.local", body="x")
+    client = _client_for(db_engine)
+
+    response = client.put(f"/commands/{command_id}", json=_payload(name="New", host="http://new.local", method="post"))
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["id"] == command_id
+    assert body["name"] == "New"
+    assert body["host"] == "http://new.local"
+    assert body["method"] == "post"
+    assert body["body"] is None  # left out, so cleared
+
+
+def test_update_command_can_move_to_another_device(db_engine):
+    command_id = _create_command(db_engine)
+    device_id = _create_device(db_engine)
+    client = _client_for(db_engine)
+
+    response = client.put(f"/commands/{command_id}", json=_payload(device_id=device_id))
+
+    assert response.status_code == 200
+    assert response.json()["device_id"] == device_id
+
+
+def test_update_command_with_unknown_device_returns_400(db_engine):
+    command_id = _create_command(db_engine)
+    client = _client_for(db_engine)
+
+    response = client.put(f"/commands/{command_id}", json=_payload(device_id=999))
+
+    assert response.status_code == 400
+
+
+def test_update_command_cannot_change_the_type(db_engine):
+    command_id = _create_command(db_engine, type="network")
+    client = _client_for(db_engine)
+
+    response = client.put(f"/commands/{command_id}", json=_payload(type="bluetooth", bt_action="KEY_UP"))
+
+    assert response.status_code == 400
+    assert "type" in response.json()["detail"]
+
+
+def test_update_command_is_validated_like_create(db_engine):
+    command_id = _create_command(db_engine)
+    client = _client_for(db_engine)
+
+    response = client.put(f"/commands/{command_id}", json=_payload(host=None))
+
+    assert response.status_code == 400
+    assert "host" in response.json()["detail"]
+    with Session(db_engine) as session:
+        stored = session.get(Command, command_id)
+        assert stored is not None
+        assert stored.host == "http://tv.local"  # a rejected update doesn't change the command
+
+
+def test_update_ir_command_keeps_the_recorded_signal(db_engine):
+    command_id = _create_command(db_engine, type="ir", host=None, method=None, ir_action=[1, 2, 3])
+    client = _client_for(db_engine)
+
+    response = client.put(f"/commands/{command_id}", json=_payload(type="ir", name="Renamed", host=None, method=None))
+
+    assert response.status_code == 200
+    assert response.json()["name"] == "Renamed"
+    with Session(db_engine) as session:
+        stored = session.get(Command, command_id)
+        assert stored is not None
+        assert stored.ir_action == [1, 2, 3]
+
+
 def test_send_command_dispatches_a_directive(db_engine):
     dispatcher = FakeCommandDispatcher()
     command_id = _create_command(db_engine)

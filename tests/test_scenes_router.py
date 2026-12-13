@@ -402,3 +402,46 @@ def test_stop_current_scene_returns_404_when_scene_not_found(db_engine):
 
     assert response.status_code == 404
     assert response.json() == {"detail": "no such scene"}
+
+
+def test_update_scene_with_explicit_nulls_clears_image_bluetooth_address_and_symbol(db_engine):
+    image_id = _create_image(db_engine)
+    scene_id = _create_scene(db_engine, image_id=image_id, bluetooth_address="AA:BB", symbol="tv")
+    client = _client_for(db_engine)
+
+    client.patch(
+        f"/scenes/{scene_id}",
+        json={"name": "Movie Night", "image_id": None, "bluetooth_address": None, "symbol": None},
+    )
+
+    stored = client.get(f"/scenes/{scene_id}").json()
+    assert stored["image"] is None
+    assert stored["bluetooth_address"] is None
+    assert stored["symbol"] is None
+
+
+def test_update_scene_leaves_fields_that_are_not_sent_alone(db_engine):
+    image_id = _create_image(db_engine)
+    scene_id = _create_scene(db_engine, image_id=image_id, bluetooth_address="AA:BB", symbol="tv")
+    client = _client_for(db_engine)
+
+    client.patch(f"/scenes/{scene_id}", json={"name": "Renamed"})
+
+    stored = client.get(f"/scenes/{scene_id}").json()
+    assert stored["name"] == "Renamed"
+    assert stored["image"]["id"] == image_id
+    assert stored["bluetooth_address"] == "AA:BB"
+    assert stored["symbol"] == "tv"
+
+
+def test_update_scene_with_explicit_null_macro_ids_clears_the_start_and_stop_macros(db_engine):
+    start_id = _create_macro(db_engine, name="Start")
+    stop_id = _create_macro(db_engine, name="Stop")
+    scene_id = _create_scene(db_engine, start_macro_id=start_id, stop_macro_id=stop_id)
+    client = _client_for(db_engine)
+
+    client.patch(f"/scenes/{scene_id}", json={"name": "Movie Night", "start_macro_id": None, "stop_macro_id": None})
+
+    stored = client.get(f"/scenes/{scene_id}").json()
+    assert stored["start_macro"] is None
+    assert stored["stop_macro"] is None

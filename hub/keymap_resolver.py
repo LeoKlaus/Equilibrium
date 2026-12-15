@@ -48,11 +48,8 @@ class KeymapResolver:
         self._cached_commands: dict[int, Command] = {}
 
     def load_key_map(self, keymap_name: str = "default") -> None:
-        with open(f"{self._config_dir}/keymap_scenes.json") as file:
-            self._keymap_scene = json.loads(file.read())
-
-        with open(f"{self._config_dir}/keymap_{keymap_name}.json") as file:
-            self._keymap = json.loads(file.read())
+        self._keymap_scene = self._read_keymap_file("scenes")
+        self._keymap = self._read_keymap_file(keymap_name)
 
         self._cached_commands = {}
         for command_id in self._keymap.values():
@@ -60,6 +57,15 @@ class KeymapResolver:
                 self.get_command(command_id)
 
         self.logger.debug(f"Loaded keymap {keymap_name}")
+
+    def _read_keymap_file(self, name: str) -> dict[str, int]:
+        path = f"{self._config_dir}/keymap_{name}.json"
+        try:
+            with open(path) as file:
+                return json.loads(file.read())
+        except (OSError, ValueError) as e:
+            self.logger.warning(f"Could not load keymap \"{path}\" ({e}). Using an empty keymap.")
+            return {}
 
     def get_command(self, command_id: int) -> Command | None:
         cached = self._cached_commands.get(command_id)

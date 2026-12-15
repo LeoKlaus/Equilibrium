@@ -6,6 +6,9 @@ Open source network attached universal remote; aiming to become a drop-in replac
 
 **Don't use this if you're looking for a stable piece of equipment that you can rely on!**
 
+> [!WARNING]
+> The Flutter app ([Equilibrium-Flutter](https://github.com/LeoKlaus/Equilibrium-Flutter)) and the native iOS app ([Equilibrium-iOS](https://github.com/LeoKlaus/Equilibrium-iOS)) are discontinued. Both are replaced by the new Kotlin Multiplatform app, [Equilibrium-KMP](https://github.com/LeoKlaus/Equilibrium-KMP), which covers iOS, Android, desktop and the web UI.
+
 The setup currently requires at least some basic understanding of the Linux terminal, python and GPIO hardware.
 
 If you run into any issues, check the [Troubleshooting](#troubleshooting) section. If you think you found a bug, please create an issue here on GitHub.
@@ -16,9 +19,9 @@ If you run into any issues, check the [Troubleshooting](#troubleshooting) sectio
 - [x] Emulate a bluetooth keyboard to control devices like the Apple TV (WIP)
 - [x] Configurable scenes (activities) with user-definable start and stop macros
 - [x] Track device state to make scene switches only execute necessary commands (WIP)
-- [x] iOS app to control and manage the hub (Beta available in [Testflight](https://testflight.apple.com/join/dyzEZYMs), [source code](https://github.com/LeoKlaus/Equilibrium-iOS))
+- [x] iOS, Android and desktop apps to control and manage the hub ([Equilibrium-KMP](https://github.com/LeoKlaus/Equilibrium-KMP))
 - [x] Works with the original Harmony companion remote
-- [x] Frontend for Android/Web (Beta available [here](https://github.com/LeoKlaus/Equilibrium-Flutter))
+- [x] Web frontend served by the hub (built from [Equilibrium-KMP](https://github.com/LeoKlaus/Equilibrium-KMP))
 
 ### Todo
 - [ ] Expand support for physical remotes

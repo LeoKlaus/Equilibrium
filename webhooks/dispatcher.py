@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from typing import ClassVar
 
 import httpx2
 from sqlmodel import Session, select
@@ -31,6 +32,7 @@ class WebhookDispatcher:
     """
 
     name = "webhooks"
+    capabilities: ClassVar[list[str]] = ["scene_events"]
 
     logger = logging.getLogger(__package__)
 

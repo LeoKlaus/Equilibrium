@@ -5,10 +5,9 @@ from dataclasses import dataclass
 from sqlmodel import Session
 
 from api.models.command import Command
-from api.models.device_type import DeviceType
-from api.models.remote_button import RemoteButton
 from api.models.scene import Scene
 from db_manager.db_manager import engine
+from hub.button_assignment import assign_buttons
 from hub.event_bus import Directive
 
 
@@ -49,11 +48,8 @@ class KeymapResolver:
         self._cached_commands: dict[int, Command] = {}
 
     def load_key_map(self, keymap_name: str = "default") -> None:
-        with open(f"{self._config_dir}/keymap_scenes.json") as file:
-            self._keymap_scene = json.loads(file.read())
-
-        with open(f"{self._config_dir}/keymap_{keymap_name}.json") as file:
-            self._keymap = json.loads(file.read())
+        self._keymap_scene = self._read_keymap_file("scenes")
+        self._keymap = self._read_keymap_file(keymap_name)
 
         self._cached_commands = {}
         for command_id in self._keymap.values():
@@ -61,6 +57,15 @@ class KeymapResolver:
                 self.get_command(command_id)
 
         self.logger.debug(f"Loaded keymap {keymap_name}")
+
+    def _read_keymap_file(self, name: str) -> dict[str, int]:
+        path = f"{self._config_dir}/keymap_{name}.json"
+        try:
+            with open(path) as file:
+                return json.loads(file.read())
+        except (OSError, ValueError) as e:
+            self.logger.warning(f"Could not load keymap \"{path}\" ({e}). Using an empty keymap.")
+            return {}
 
     def get_command(self, command_id: int) -> Command | None:
         cached = self._cached_commands.get(command_id)
@@ -98,76 +103,16 @@ class KeymapResolver:
             )
             return {}
 
-        available_buttons = {}
+        available_buttons: dict[str, str] = {}
         keymap_suggestion: dict[str, int | None] = {}
 
         for key, value in keymap_json.items():
             available_buttons[value["button"]] = key
             keymap_suggestion[key] = None
 
-        def assign_key_if_exists(device, button: RemoteButton) -> None:
-            matching_remote_button = available_buttons.get(button)
-            if matching_remote_button is not None:
-                matching_command = next((x for x in device.commands if x.button == button), None)
-                if matching_command is not None:
-                    keymap_suggestion[matching_remote_button] = matching_command.id
-
-        amplifier = next((x for x in scene.devices if x.type == DeviceType.AMPLIFIER), None)
-        if amplifier is not None:
-            assign_key_if_exists(amplifier, RemoteButton.VOLUME_UP)
-            assign_key_if_exists(amplifier, RemoteButton.VOLUME_DOWN)
-            assign_key_if_exists(amplifier, RemoteButton.MUTE)
-
-        player = next((x for x in scene.devices if x.type == DeviceType.PLAYER), None)
-        if player is None:
-            player = next((x for x in scene.devices if x.type == DeviceType.DISPLAY), None)
-
-        if player is not None:
-            assign_key_if_exists(player, RemoteButton.RED)
-            assign_key_if_exists(player, RemoteButton.GREEN)
-            assign_key_if_exists(player, RemoteButton.YELLOW)
-            assign_key_if_exists(player, RemoteButton.BLUE)
-
-            assign_key_if_exists(player, RemoteButton.GUIDE)
-            assign_key_if_exists(player, RemoteButton.INFO)
-
-            assign_key_if_exists(player, RemoteButton.EXIT)
-            assign_key_if_exists(player, RemoteButton.MENU)
-
-            assign_key_if_exists(player, RemoteButton.DIRECTION_UP)
-            assign_key_if_exists(player, RemoteButton.DIRECTION_DOWN)
-            assign_key_if_exists(player, RemoteButton.DIRECTION_LEFT)
-            assign_key_if_exists(player, RemoteButton.DIRECTION_RIGHT)
-            assign_key_if_exists(player, RemoteButton.SELECT)
-            assign_key_if_exists(player, RemoteButton.BACK)
-
-            if keymap_suggestion.get(RemoteButton.VOLUME_UP) is None:
-                assign_key_if_exists(player, RemoteButton.VOLUME_UP)
-            if keymap_suggestion.get(RemoteButton.VOLUME_DOWN) is None:
-                assign_key_if_exists(player, RemoteButton.VOLUME_DOWN)
-            if keymap_suggestion.get(RemoteButton.MUTE) is None:
-                assign_key_if_exists(player, RemoteButton.MUTE)
-
-            assign_key_if_exists(player, RemoteButton.CHANNEL_UP)
-            assign_key_if_exists(player, RemoteButton.CHANNEL_DOWN)
-
-            assign_key_if_exists(player, RemoteButton.REWIND)
-            assign_key_if_exists(player, RemoteButton.FAST_FORWARD)
-            assign_key_if_exists(player, RemoteButton.PLAY)
-            assign_key_if_exists(player, RemoteButton.PAUSE)
-            assign_key_if_exists(player, RemoteButton.PLAYPAUSE)
-            assign_key_if_exists(player, RemoteButton.STOP)
-            assign_key_if_exists(player, RemoteButton.RECORD)
-
-            assign_key_if_exists(player, RemoteButton.NUMBER_ONE)
-            assign_key_if_exists(player, RemoteButton.NUMBER_TWO)
-            assign_key_if_exists(player, RemoteButton.NUMBER_THREE)
-            assign_key_if_exists(player, RemoteButton.NUMBER_FOUR)
-            assign_key_if_exists(player, RemoteButton.NUMBER_FIVE)
-            assign_key_if_exists(player, RemoteButton.NUMBER_SIX)
-            assign_key_if_exists(player, RemoteButton.NUMBER_SEVEN)
-            assign_key_if_exists(player, RemoteButton.NUMBER_EIGHT)
-            assign_key_if_exists(player, RemoteButton.NUMBER_NINE)
-            assign_key_if_exists(player, RemoteButton.NUMBER_ZERO)
+        for button, command in assign_buttons(scene.devices).items():
+            key = available_buttons.get(button)
+            if key is not None:
+                keymap_suggestion[key] = command.id
 
         return keymap_suggestion

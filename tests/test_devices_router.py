@@ -127,6 +127,45 @@ def test_update_device_only_changes_fields_that_were_sent(db_engine):
     assert body["manufacturer"] == "Sony"
 
 
+def test_device_symbol_can_be_set_and_cleared(db_engine):
+    client = _client_for(db_engine)
+
+    created = client.post("/devices/", json={"name": "Lamp", "symbol": "light"})
+    device_id = created.json()["id"]
+    assert created.json()["symbol"] == "light"
+
+    client.patch(f"/devices/{device_id}", json={"name": "Lamp", "symbol": None})
+
+    assert client.get(f"/devices/{device_id}").json()["symbol"] is None
+
+
+def test_update_device_with_explicit_nulls_clears_image_and_bluetooth_address(db_engine):
+    image_id = _create_image(db_engine)
+    device_id = _create_device(db_engine, image_id=image_id, bluetooth_address="AA:BB", symbol="tv")
+    client = _client_for(db_engine)
+
+    client.patch(f"/devices/{device_id}", json={"name": "TV", "image_id": None, "bluetooth_address": None, "symbol": None})
+
+    stored = client.get(f"/devices/{device_id}").json()
+    assert stored["image"] is None
+    assert stored["bluetooth_address"] is None
+    assert stored["symbol"] is None
+
+
+def test_update_device_leaves_fields_that_are_not_sent_alone(db_engine):
+    image_id = _create_image(db_engine)
+    device_id = _create_device(db_engine, image_id=image_id, bluetooth_address="AA:BB", symbol="tv")
+    client = _client_for(db_engine)
+
+    client.patch(f"/devices/{device_id}", json={"name": "Renamed"})
+
+    stored = client.get(f"/devices/{device_id}").json()
+    assert stored["image"]["id"] == image_id
+    assert stored["name"] == "Renamed"
+    assert stored["bluetooth_address"] == "AA:BB"
+    assert stored["symbol"] == "tv"
+
+
 def test_update_device_with_valid_image_id_associates_it(db_engine):
     device_id = _create_device(db_engine)
     image_id = _create_image(db_engine)

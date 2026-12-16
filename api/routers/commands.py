@@ -17,9 +17,7 @@ router = APIRouter(
     responses={404: {"description": "Not found"}}
 )
 
-@router.post("/", response_model=CommandWithRelationships)
-def create_command(command: CommandBase, session: SessionDep) -> Command:
-    db_command = Command.model_validate(command)
+def _validate(db_command: Command) -> None:
     if db_command.type == CommandType.IR and not db_command.ir_action:
         raise HTTPException(status_code=400, detail="IR commands can only be created via WebSocket. Please use the /ws/commands endpoint.")
     elif db_command.type == CommandType.NETWORK and not db_command.host:
@@ -34,6 +32,12 @@ def create_command(command: CommandBase, session: SessionDep) -> Command:
         raise HTTPException(status_code=400, detail="A toggle_light command requires an entity.")
     elif db_command.type == CommandType.SCRIPT and not db_command.script_path:
         raise HTTPException(status_code=400, detail="Script commands require a script_path to be set.")
+
+
+@router.post("/", response_model=CommandWithRelationships)
+def create_command(command: CommandBase, session: SessionDep) -> Command:
+    db_command = Command.model_validate(command)
+    _validate(db_command)
 
     if command.device_id is not None:
         db_device = session.get(Device, command.device_id)
@@ -57,6 +61,30 @@ def show_command(command_id: int, session: SessionDep) -> Command:
     if not command:
         raise HTTPException(status_code=404, detail="Command not found")
     return command
+
+@router.put(
+    "/{command_id}",
+    response_model=CommandWithRelationships,
+    description="Replaces everything about a command except its type and recorded IR signal. Fields left out are cleared.",
+)
+def update_command(command_id: int, command: CommandBase, session: SessionDep) -> Command:
+    db_command = session.get(Command, command_id)
+    if not db_command:
+        raise HTTPException(status_code=404, detail="Command not found")
+    if command.type != db_command.type:
+        raise HTTPException(status_code=400, detail="A command's type can't be changed. Create a new command instead.")
+
+    if command.device_id is not None and not session.get(Device, command.device_id):
+        raise HTTPException(status_code=400, detail=f"There is no device with id {command.device_id}.")
+
+    db_command.sqlmodel_update(command.model_dump())
+    _validate(db_command)
+
+    session.add(db_command)
+    session.commit()
+    session.refresh(db_command)
+    return db_command
+
 
 @router.post("/{command_id}/send")
 async def send_command(command_id: int, command_dispatcher: CommandDispatcherDep):

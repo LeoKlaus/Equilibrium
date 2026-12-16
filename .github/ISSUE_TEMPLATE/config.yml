@@ -3,9 +3,6 @@ contact_links:
   - name: Wiki
     url: https://github.com/LeoKlaus/Equilibrium/wiki
     about: Check the Wiki if you're looking for help.
-  - name: Equilibrium-Flutter
-    url: https://github.com/LeoKlaus/Equilibrium-Flutter/issues
-    about: Please report issues with the WebUI or Android app here.
-  - name: Equilibrium-iOS
-    url: https://github.com/LeoKlaus/Equilibrium-iOS/issues
-    about: Please report issues with the iOS app here.
+  - name: Equilibrium-KMP
+    url: https://github.com/LeoKlaus/Equilibrium-KMP/issues
+    about: Please report issues with the WebUI, the iOS, Android and desktop apps here.

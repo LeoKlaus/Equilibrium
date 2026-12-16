@@ -1,5 +1,5 @@
 """Downloads the web UI build matching WEB_UI_VERSION from the
-Equilibrium-Flutter releases and extracts it into web/. Used both by the
+Equilibrium-KMP releases and extracts it into web/. Used both by the
 Dockerfile (at build time) and manually for bare-metal installs/upgrades:
 
     python scripts/fetch_web_ui.py
@@ -12,7 +12,7 @@ import urllib.request
 from pathlib import Path
 from urllib.error import HTTPError
 
-REPO = "LeoKlaus/Equilibrium-Flutter"
+REPO = "LeoKlaus/Equilibrium-KMP"
 ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT / "web"
 

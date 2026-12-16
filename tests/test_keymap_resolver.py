@@ -113,3 +113,13 @@ def test_suggest_keymap_missing_remote_keymap_file_returns_empty(db_engine, tmp_
     scene = Scene(name="Empty Scene", devices=[])
 
     assert resolver.suggest_keymap(scene) == {}
+
+
+def test_load_key_map_with_missing_files_logs_warning(tmp_path, caplog):
+    resolver = KeymapResolver(config_dir=str(tmp_path))
+
+    with caplog.at_level("WARNING"):
+        resolver.load_key_map()
+
+    assert "keymap_default.json" in caplog.text
+    assert "keymap_scenes.json" in caplog.text

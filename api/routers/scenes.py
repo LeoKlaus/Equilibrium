@@ -65,7 +65,7 @@ def create_scene(scene: ScenePost, session: SessionDep) -> Scene:
             raise HTTPException(status_code=404, detail=f"Device {device_id} not found")
         db_scene.devices.append(device_db)
 
-    for macro_id in scene.macro_ids:
+    for macro_id in dict.fromkeys(scene.macro_ids):
         macro_db = session.get(Macro, macro_id)
         if macro_db is None:
             raise HTTPException(status_code=404, detail=f"Macro {macro_id} not found")
@@ -124,7 +124,9 @@ def update_scene(scene_id: int, scene: ScenePost, session: SessionDep):
             raise HTTPException(status_code=404, detail=f"Device {device_id} not found")
         scene_db.devices.append(device_db)
 
-    for macro_id in scene.macro_ids:
+    scene_db.macros = []
+
+    for macro_id in dict.fromkeys(scene.macro_ids):
         macro_db = session.get(Macro, macro_id)
         if macro_db is None:
             raise HTTPException(status_code=404, detail=f"Macro {macro_id} not found")

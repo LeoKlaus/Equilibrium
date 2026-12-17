@@ -104,6 +104,13 @@ class Hub:
                 "capabilities": list(module.capabilities),
                 "endpoints": endpoints,
             })
+
+        if self.webhook_dispatcher is not None:
+            manifest.append({
+                "name": self.webhook_dispatcher.name,
+                "capabilities": list(self.webhook_dispatcher.capabilities),
+                "endpoints": {},
+            })
         return manifest
 
     async def check_health(self) -> list[ComponentHealth]:

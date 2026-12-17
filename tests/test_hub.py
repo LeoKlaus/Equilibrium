@@ -523,6 +523,7 @@ def test_build_modules_manifest_covers_sources_and_executors():
 
 class FakeWebhookDispatcher:
     name = "webhooks"
+    capabilities: ClassVar[list[str]] = ["scene_events"]
 
     def __init__(self):
         self.subscribed_to = None
@@ -533,6 +534,14 @@ class FakeWebhookDispatcher:
 
     async def stop(self) -> None:
         self.stopped = True
+
+
+def test_build_modules_manifest_lists_webhooks_only_when_enabled():
+    assert Hub().build_modules_manifest() == []
+
+    hub = Hub(webhook_dispatcher=FakeWebhookDispatcher())
+
+    assert hub.build_modules_manifest() == [{"name": "webhooks", "capabilities": ["scene_events"], "endpoints": {}}]
 
 
 def test_assemble_subscribes_the_webhook_dispatcher_to_the_bus():

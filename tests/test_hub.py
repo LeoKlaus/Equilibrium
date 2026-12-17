@@ -523,7 +523,7 @@ def test_build_modules_manifest_covers_sources_and_executors():
 
 class FakeWebhookDispatcher:
     name = "webhooks"
-    capabilities = ["scene_events"]
+    capabilities: ClassVar[list[str]] = ["scene_events"]
 
     def __init__(self):
         self.subscribed_to = None

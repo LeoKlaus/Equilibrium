@@ -445,3 +445,21 @@ def test_update_scene_with_explicit_null_macro_ids_clears_the_start_and_stop_mac
     stored = client.get(f"/scenes/{scene_id}").json()
     assert stored["start_macro"] is None
     assert stored["stop_macro"] is None
+
+
+def test_update_scene_replaces_its_macros_and_ignores_duplicate_ids(db_engine):
+    first_id = _create_macro(db_engine, name="First")
+    second_id = _create_macro(db_engine, name="Second")
+    scene_id = _create_scene(db_engine)
+    client = _client_for(db_engine)
+    client.patch(f"/scenes/{scene_id}", json={"name": "Movie Night", "macro_ids": [first_id]})
+
+    response = client.patch(f"/scenes/{scene_id}", json={"name": "Movie Night", "macro_ids": [first_id, second_id, second_id]})
+
+    assert response.status_code == 200
+    stored = client.get(f"/scenes/{scene_id}").json()
+    assert [m["id"] for m in stored["macros"]] == [first_id, second_id]
+
+    client.patch(f"/scenes/{scene_id}", json={"name": "Movie Night", "macro_ids": [second_id]})
+    stored = client.get(f"/scenes/{scene_id}").json()
+    assert [m["id"] for m in stored["macros"]] == [second_id]
